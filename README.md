@@ -202,3 +202,8 @@ GitHub Actions runs on PRs and `main` under Ubuntu/CPython 3.14.6. It checks lin
 format, strict typing, the complete test suite, wheel construction, installation
 into a clean environment, the same suite against that wheel and the JSON demo.
 Actions are pinned to identified commits. No PyPI publication is configured.
+
+Each Python source is capped at 2 MiB before decoding and AST parsing. Files
+above the cap are reported as skipped errors, not silently truncated. The
+analyzer is an offline CLI for working trees you can read; it is not an
+isolation boundary for workspaces edited by other users.

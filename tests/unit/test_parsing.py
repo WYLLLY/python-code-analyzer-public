@@ -1,5 +1,5 @@
 import ast
-import tokenize
+import os
 from pathlib import Path
 from typing import Any
 
@@ -78,7 +78,7 @@ def test_read_permission_error_is_local(tmp_path: Path, monkeypatch: pytest.Monk
     def denied(*args: Any, **kwargs: Any) -> Any:
         raise PermissionError("private path")
 
-    monkeypatch.setattr(tokenize, "open", denied)
+    monkeypatch.setattr(os, "open", denied)
     result = parse_file(source)
     assert [d.code for d in result.diagnostics] == ["read_error"]
     assert "private" not in result.diagnostics[0].message
@@ -113,3 +113,10 @@ def test_unicode_syntax_position_uses_utf8_offset(tmp_path: Path) -> None:
     assert [d.code for d in result.diagnostics] == ["syntax_error"]
     assert result.diagnostics[0].line == 1
     assert result.diagnostics[0].column_utf8 == len("é = ".encode())
+
+
+def test_source_size_limit_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("python_code_analyzer.parsing.MAX_SOURCE_BYTES", 8)
+    assert parse_file(source_file(tmp_path, b"pass    ")).tree is not None
+    rejected = parse_file(source_file(tmp_path, b"pass     "))
+    assert [item.code for item in rejected.diagnostics] == ["source_too_large"]
