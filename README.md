@@ -208,6 +208,8 @@ above the cap are reported as skipped errors, not silently truncated. The
 analyzer is an offline CLI for working trees you can read; it is not an
 isolation boundary for workspaces edited by other users.
 
-Use `--max-files N` and `--max-references N` to cap the imported inventory and retained
+Use `--max-files N` and `--max-references N` to cap discovered Python files and retained
 references. Crossing a cap yields a partial report (exit 1). The file counts describe
 the inspected subset and the graph can omit edges. These limits do not cap peak RSS.
+See the [reproducible synthetic RSS comparison](docs/evidence/peak-rss.md) for
+measured wide, sparse and dense inputs and the remaining memory limits.
