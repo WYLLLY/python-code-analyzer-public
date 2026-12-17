@@ -45,6 +45,8 @@ class AnalysisError(Exception):
 class AnalysisOptions:
     excludes: tuple[str, ...] = ()
     source_roots: tuple[Path, ...] = ()
+    max_files: int | None = None
+    max_references: int | None = None
 
 
 @dataclass(frozen=True)

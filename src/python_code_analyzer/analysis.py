@@ -9,6 +9,7 @@ from python_code_analyzer.imports import extract_imports, resolve_imports
 from python_code_analyzer.indexing import build_module_index, source_roots_for
 from python_code_analyzer.metrics import measure_coupling, measure_structure
 from python_code_analyzer.models import (
+    AnalysisError,
     AnalysisOptions,
     AnalysisReport,
     Diagnostic,
@@ -21,13 +22,16 @@ _DEFAULT_OPTIONS = AnalysisOptions()
 
 
 def analyze(root: Path, options: AnalysisOptions = _DEFAULT_OPTIONS) -> AnalysisReport:
-    discovery = discover_files(root, options.excludes)
+    if any(n is not None and n < 1 for n in (options.max_files, options.max_references)):
+        raise AnalysisError("Analysis limits must be positive.")
+    discovery = discover_files(root, options.excludes, max_files=options.max_files)
     roots = source_roots_for(discovery.root, options.source_roots)
     index = build_module_index(discovery.sources, roots)
     diagnostics = list(discovery.diagnostics)
     diagnostics.extend(index.diagnostics)
     files: list[FileAnalysis] = []
     references: list[ImportReference] = []
+    reference_budget_exceeded = False
     for source in discovery.sources:
         parsed = parse_file(source)
         context = index.by_id[source.id]
@@ -41,8 +45,21 @@ def analyze(root: Path, options: AnalysisOptions = _DEFAULT_OPTIONS) -> Analysis
             )
         )
         diagnostics.extend(parsed.diagnostics)
-        if parsed.tree is not None:
-            references.extend(extract_imports(source, parsed.tree))
+        if parsed.tree is not None and not reference_budget_exceeded:
+            found = extract_imports(source, parsed.tree)
+            available = options.max_references
+            if available is not None and len(references) + len(found) > available:
+                found = found[: available - len(references)]
+                reference_budget_exceeded = True
+                diagnostics.append(
+                    Diagnostic(
+                        "reference_budget_exceeded",
+                        "error",
+                        source.id,
+                        "Import reference limit reached. Dependency analysis is incomplete.",
+                    )
+                )
+            references.extend(found)
         del parsed  # Release this AST before parsing the next source.
 
     resolutions = resolve_imports(tuple(references), index)
