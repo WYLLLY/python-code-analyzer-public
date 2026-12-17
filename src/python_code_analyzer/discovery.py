@@ -34,7 +34,9 @@ def _excluded(relative: str, patterns: tuple[str, ...], *, directory: bool) -> b
     )
 
 
-def discover_files(root: Path, excludes: tuple[str, ...] = ()) -> DiscoveryResult:
+def discover_files(
+    root: Path, excludes: tuple[str, ...] = (), *, max_files: int | None = None
+) -> DiscoveryResult:
     """Walk iteratively; preserve partial results without guessing unseen files."""
     try:
         if root.is_symlink():
@@ -48,6 +50,14 @@ def discover_files(root: Path, excludes: tuple[str, ...] = ()) -> DiscoveryResul
     pending = [root]
     sources: list[SourceFile] = []
     diagnostics: list[Diagnostic] = []
+
+    def finish() -> DiscoveryResult:
+        return DiscoveryResult(
+            root,
+            tuple(sorted(sources, key=lambda source: source.id)),
+            tuple(sorted(diagnostics, key=lambda item: (item.path, item.code, item.message))),
+        )
+
     while pending:
         directory = pending.pop()
         try:
@@ -89,6 +99,16 @@ def discover_files(root: Path, excludes: tuple[str, ...] = ()) -> DiscoveryResul
                     ):
                         pending.append(path)
                 elif entry.name.endswith(".py") and entry.is_file(follow_symlinks=False):
+                    if max_files is not None and len(sources) >= max_files:
+                        diagnostics.append(
+                            Diagnostic(
+                                "file_budget_exceeded",
+                                "error",
+                                relative,
+                                "File limit reached. Remaining source inventory is incomplete.",
+                            )
+                        )
+                        return finish()
                     sources.append(SourceFile(relative, path))
             except OSError:
                 diagnostics.append(
@@ -100,8 +120,4 @@ def discover_files(root: Path, excludes: tuple[str, ...] = ()) -> DiscoveryResul
                     )
                 )
 
-    return DiscoveryResult(
-        root,
-        tuple(sorted(sources, key=lambda source: source.id)),
-        tuple(sorted(diagnostics, key=lambda item: (item.path, item.code, item.message))),
-    )
+    return finish()

@@ -57,6 +57,12 @@ def analyze_command(
             help="Import root inside the repository; repeatable; no search precedence.",
         ),
     ] = None,
+    max_files: Annotated[
+        int | None, typer.Option(min=1, help="Limit discovered Python files.")
+    ] = None,
+    max_references: Annotated[
+        int | None, typer.Option(min=1, help="Limit retained import references.")
+    ] = None,
     output_format: Annotated[
         OutputFormat, typer.Option("--format", help="Report format: text or JSON.")
     ] = OutputFormat.TEXT,
@@ -73,6 +79,8 @@ def analyze_command(
             AnalysisOptions(
                 excludes=tuple(exclude or ()),
                 source_roots=tuple(source_root or ()),
+                max_files=max_files,
+                max_references=max_references,
             ),
         )
         if output is not None:

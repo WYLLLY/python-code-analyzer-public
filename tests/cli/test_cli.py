@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -139,3 +140,17 @@ def test_text_output_is_reproducible_across_roots_and_hash_seeds(tmp_path: Path)
         assert result.returncode == 0, result.stderr
         outputs.append(result.stdout)
     assert outputs[0] == outputs[1]
+
+
+@pytest.mark.parametrize(
+    ("option", "code"),
+    [("--max-files", "file_budget_exceeded"), ("--max-references", "reference_budget_exceeded")],
+)
+def test_budget_produces_a_partial_report(tmp_path: Path, option: str, code: str) -> None:
+    (tmp_path / "a.py").write_text("import b\nimport os\n")
+    (tmp_path / "b.py").write_text("pass\n")
+    result = runner.invoke(app, ["analyze", str(tmp_path), "--format", "json", option, "1"])
+    assert result.exit_code == 1
+    report = json.loads(result.stdout)
+    assert report["status"] == "partial"
+    assert code in {item["code"] for item in report["diagnostics"]}

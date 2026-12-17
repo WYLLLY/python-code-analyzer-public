@@ -1,7 +1,7 @@
 # Python Code Analyzer
 
-A small static-analysis CLI for Python repositories. Version **0.3.0** implements
-M1–M3; final independent reviews and CI evidence are recorded below.
+A small static-analysis CLI for Python repositories. Version **0.3.0**
+covers discovery, import graphs, structural metrics and deterministic JSON export.
 
 The CLI recursively discovers `.py` files, reads Python source encodings, builds
 ASTs, resolves static imports against a filesystem index and detects cyclic
@@ -207,3 +207,7 @@ Each Python source is capped at 2 MiB before decoding and AST parsing. Files
 above the cap are reported as skipped errors, not silently truncated. The
 analyzer is an offline CLI for working trees you can read; it is not an
 isolation boundary for workspaces edited by other users.
+
+Use `--max-files N` and `--max-references N` to cap the imported inventory and retained
+references. Crossing a cap yields a partial report (exit 1). The file counts describe
+the inspected subset and the graph can omit edges. These limits do not cap peak RSS.
